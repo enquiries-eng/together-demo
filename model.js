@@ -50,8 +50,54 @@ export function validatedTask(input,members) {
  if(t.notes.length>1000)throw Error('Keep notes under 1,000 characters.');
  return t;
 }
-export function addTask(state,input){const t={...validatedTask(input,state.members),id:uid('plan'),status:'open'};state.tasks.push(t);return t;}
-export function editTask(state,id,input){const t=state.tasks.find(t=>t.id===id);if(!t)throw Error('This plan is no longer available.');if(t.status==='done')throw Error('Reopen the plan before changing it.');Object.assign(t,validatedTask(input,state.members));return t;}
+export function addTask(state,input){
+ const clean=validatedTask(input,state.members),repeat=input.repeat||'none';
+ if(!['none','daily','weekly'].includes(repeat))throw Error('Choose daily, weekly or does not repeat.');
+ const dates=[clean.date];
+ if(repeat!=='none'){
+  if(!isDay(input.until)||input.until<clean.date)throw Error('Choose a repeat end date on or after the first date.');
+  for(let d=shiftDay(clean.date,repeat==='daily'?1:7);d<=input.until;d=shiftDay(d,repeat==='daily'?1:7)){
+   dates.push(d);if(dates.length>366)throw Error('Use a shorter repeat period (up to 366 occurrences).');
+  }
+ }
+ const seriesId=repeat==='none'?null:uid('routine');
+ const tasks=dates.map(date=>({...clean,date,id:uid('plan'),status:'open',...(seriesId?{seriesId,repeat,repeatUntil:input.until,occurrenceDate:date}:{})}));
+ state.tasks.push(...tasks);return tasks[0];
+}
+export function editTask(state,id,input){
+ const t=state.tasks.find(t=>t.id===id);if(!t)throw Error('This plan is no longer available.');if(t.status==='done')throw Error('Reopen the plan before changing it.');
+ const clean=validatedTask(input,state.members);
+ const affected=input.scope==='future'&&t.seriesId?state.tasks.filter(x=>x.seriesId===t.seriesId&&(x.occurrenceDate||x.date)>=(t.occurrenceDate||t.date)&&x.status==='open'):[t];
+ // UTC calendar dates avoid 23/25-hour daylight-saving days when rescheduling.
+ const delta=Math.round((Date.parse(clean.date+'T12:00:00Z')-Date.parse(t.date+'T12:00:00Z'))/86400000);
+ for(const x of affected){const date=shiftDay(x.date,delta);if(input.scope==='future'&&x.repeatUntil)x.repeatUntil=shiftDay(x.repeatUntil,delta);Object.assign(x,clean,{date});}
+ return t;
+}
+export function removeTask(state,id,scope='one'){
+ const t=state.tasks.find(t=>t.id===id);if(!t)throw Error('This plan is no longer available.');
+ state.tasks=state.tasks.filter(x=>x.id!==id&&!(scope==='future'&&t.seriesId&&x.seriesId===t.seriesId&&x.status==='open'&&(x.occurrenceDate||x.date)>=(t.occurrenceDate||t.date)));
+}
+export const taskDateTime=t=>new Date(`${t.date}T${t.time}:00`);
+export const isOverdue=(t,now=new Date())=>t.status==='open'&&taskDateTime(t)<now;
+export function daySummary(state,date=dayKey(),now=new Date()){
+ const tasks=tasksOn(state,date),open=tasks.filter(t=>t.status==='open');
+ return {total:tasks.length,assigned:tasks.filter(t=>!!t.assignee).length,completed:tasks.filter(t=>t.status==='done').length,unassigned:open.filter(t=>!t.assignee).length,overdue:state.tasks.filter(t=>isOverdue(t,now)).sort((a,b)=>taskDateTime(a)-taskDateTime(b)),nextVisit:state.tasks.filter(t=>t.status==='open'&&['visit','call'].includes(t.kind)&&taskDateTime(t)>=now).sort((a,b)=>taskDateTime(a)-taskDateTime(b))[0]||null,lastCheckIn:state.tasks.filter(t=>t.status==='done'&&['visit','call'].includes(t.kind)).sort((a,b)=>new Date(b.doneAt||taskDateTime(b))-new Date(a.doneAt||taskDateTime(a)))[0]||null};
+}
+const icsEscape=value=>String(value||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/[,;]/g,c=>'\\'+c).replace(/\r/g,'');
+const utcStamp=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+export function calendarFile(tasks,reminder=30,now=new Date()){
+ if(![0,15,30,60].includes(Number(reminder)))throw Error('Choose a valid reminder time.');
+ const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Together//Family plans//EN','CALSCALE:GREGORIAN'];
+ for(const t of tasks.filter(t=>t.status==='open')){
+  const start=taskDateTime(t),end=new Date(start.valueOf()+30*60000);
+  lines.push('BEGIN:VEVENT',`UID:${t.id}@together.local`,`DTSTAMP:${utcStamp(now)}`,`DTSTART:${utcStamp(start)}`,`DTEND:${utcStamp(end)}`,`SUMMARY:${icsEscape(t.title)}`,`DESCRIPTION:${icsEscape('Together plan. Check the app for the current assignment and notes. Imported calendar entries do not update automatically.')}`);
+  if(Number(reminder)>0)lines.push('BEGIN:VALARM',`TRIGGER:-PT${Number(reminder)}M`,'ACTION:DISPLAY','DESCRIPTION:Together plan reminder','END:VALARM');
+  lines.push('END:VEVENT');
+ }
+ lines.push('END:VCALENDAR');
+ // RFC 5545 folds content lines at 75 octets, without splitting a UTF-8 character.
+ return lines.flatMap(line=>{const out=[];let part='',bytes=0;for(const char of line){const n=new TextEncoder().encode(char).length;if(bytes+n>75){out.push(part);part=' ';bytes=1;}part+=char;bytes+=n;}out.push(part);return out;}).join('\r\n')+'\r\n';
+}
 export function claimTask(state,id){const t=state.tasks.find(t=>t.id===id);if(!t||t.status!=='open'||t.assignee)throw Error('This plan already has someone covering it, or is complete.');t.assignee=state.activeMember;return t;}
 export function completeTask(state,id){const t=state.tasks.find(t=>t.id===id);if(!t)throw Error('This plan is no longer available.');if(t.status==='done'){t.status='open';delete t.doneAt;delete t.doneBy;}else{t.status='done';t.doneBy=state.activeMember;t.doneAt=new Date().toISOString();}return t;}
 export function tasksOn(state,date,filter='all'){return state.tasks.filter(t=>t.date===date&&(filter==='all'||filter==='mine'&&t.assignee===state.activeMember||filter==='help'&&!t.assignee&&t.status==='open'||filter==='done'&&t.status==='done')).sort((a,b)=>a.time.localeCompare(b.time));}

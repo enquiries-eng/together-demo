@@ -1,27 +1,25 @@
-# Together - Family care demo
+# Together — family care coordination
 
-A phone-friendly prototype for families coordinating everyday care around an older relative.
+[Open the published app](https://enquiries-eng.github.io/together-demo/).
 
-## Features
+## Published experience
 
-- Today: visits, errands, check-ins, open requests and recent updates.
-- The plan: weekly views, assignments, volunteering, completion and reopening.
-- Updates: family and visit notes, with seen acknowledgements.
-- Our circle: family availability, workload and the relative's preferences.
-- Switch the demo person using the top-right avatar to try different views.
+- Today leads with the next visit or call, plans needing attention and latest recorded check-in.
+- Assignment and completion have separate counts and labels.
+- Plans whose time has passed say “Time passed — completion not recorded”; the app does not infer that a visit was missed.
+- Daily and weekly routines have an explicit end date. Edit or remove one occurrence or remaining open repeats; completed history is preserved.
+- Calendar export includes optional 15-, 30- or 60-minute reminder alarms. Only titles/times are exported. Import the file into a calendar app to receive its reminders; imported copies do not update automatically.
+- Readable labels, stronger contrast and labelled completion controls with touch targets of at least 44px.
+- Preferences and practical notes keep the relative's wishes visible.
 
-## What this demo does
+## Sharing status
 
-The app starts with fictional sample records. Changes remain in each browser's local storage. It does not connect accounts, send messages, invitations or notifications, or sync between devices. No account, bank or card details are required. It is a planning prototype, not medical advice or an emergency service. Use sample information.
+**The public app is still in local demo mode until Supabase is connected and configured.** It shows a clear notice. The private-sharing implementation is included: individual sign-in, private circles, single-use expiring invitations, access revocation, polling, and conflict-safe writes. See [setup and activation checks](supabase/SETUP.md).
 
-Moving from another site address starts a fresh browser workspace. Clearing browser storage removes saved entries. The original source and sample records are public; entries made while testing are not uploaded to this repository.
+Local demo data stays in that browser. Existing saved sample data is preserved. No account, card or banking details are needed to try the demo. No messages or invitations are sent automatically. Use fictional information while testing. This is a planning prototype, not a medical or emergency service.
 
-## GitHub Pages
+## Development
 
-This buildless app is served from the `main` branch and repository root. Its live address appears in Settings > Pages once publishing completes. Open that address in a phone browser; no GitHub account is required to use a public Pages site.
+GitHub Pages serves the root of `main` with `.nojekyll`. No production build is needed. All delivered assets, including the optional Supabase client, are self-hosted. `vendor/supabase.js` is a pinned, bundled official SDK; it is loaded only when sharing is configured.
 
-All assets are local and paths are relative. No build or package installation is needed. The `.nojekyll` file tells Pages to serve the static files directly.
-
-## Check the workflows
-
-With Node.js available, run `npm test`. The checks cover volunteering, completion and reopening, plan validation and editing, updates, storage and week navigation.
+Run `npm ci` then `npm test`. After updating the SDK dependency, run `npm run build:vendor` and commit the generated bundle and licence file. `tests/viewport.html` provides 320, 390, 768 and 1180px frames for browser layout checks.

@@ -1,1 +1,17 @@
-{"name":"together-family-care","private":true,"type":"module","scripts":{"test":"node --test checks.mjs"}}
+{
+  "name": "together-family-care",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test checks.mjs shared-checks.mjs ui-checks.mjs",
+    "build:vendor": "node scripts/build-vendor.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.2",
+    "esbuild": "0.28.2",
+    "jsdom": "31.0.1"
+  }
+}
