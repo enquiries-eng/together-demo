@@ -52,3 +52,11 @@ button.snapshot-value{min-height:44px;text-decoration:underline;text-underline-o
 @media(max-width:360px){.form-grid{grid-template-columns:1fr}.topbar .context .mobile-logo{display:none}.demo-pill{max-width:125px}.task-actions{flex-direction:column;align-items:stretch}}
 
 .eyebrow{font-size:.875rem;letter-spacing:.08em}
+@media(max-width:760px){
+ .week-panel{overflow:visible}
+ .week-title{min-width:0;flex-wrap:wrap}
+ .week-title h2{flex-basis:100%}
+ .week-controls{margin-left:auto}
+ .week-days{min-width:0;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:48px;gap:6px;overflow-x:auto;padding-bottom:9px}
+ #repeat-fields>p{margin-bottom:20px}
+}
