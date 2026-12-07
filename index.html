@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#164c3d">
+  <meta name="description" content="Together brings a family's everyday care plans, visits and updates into one calm place. Interactive prototype with sample data.">
+  <title>Together · Family care</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="workspace">
+    <header class="topbar" id="topbar"></header>
+    <div id="storage-message" class="storage-message" role="status" hidden></div>
+    <main id="main" tabindex="-1"></main>
+  </div>
+  <nav class="mobile-nav" aria-label="Main navigation" id="mobile-nav"></nav>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <noscript><p class="noscript">Please enable JavaScript to try the Together prototype.</p></noscript>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

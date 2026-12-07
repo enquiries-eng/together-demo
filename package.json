@@ -1,0 +1,1 @@
+{"name":"together-family-care","private":true,"type":"module","scripts":{"test":"node --test checks.mjs"}}
