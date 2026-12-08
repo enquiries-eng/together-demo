@@ -75,3 +75,19 @@ summary:focus-visible{outline:3px solid #096348;outline-offset:3px}
  .detail-data>div{flex-wrap:wrap;line-height:1.5}.detail-preferences p{font-size:.95rem}.toast{flex-wrap:wrap;gap:6px 15px}.toast>span{flex:1 1 100%}.toast button{min-height:44px}
 }
 @media(max-width:360px){.task-actions{flex-direction:row}.task-actions .btn{padding:10px 12px;font-size:.9rem}.task-actions .primary{flex-basis:100%}.day-btn small,.day-btn .day-gap{font-size:.875rem}.week-panel{padding-left:10px;padding-right:10px}}
+/* Keep the first plan's actions within easy reach on a phone. */
+@media(max-width:760px){
+ .mode-message{padding:9px 16px;font-size:.875rem}
+ .mode-message>button{display:none}
+ .today-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin-bottom:14px}
+ .today-heading>div{display:contents}
+ .today-heading .date{grid-column:1;grid-row:1;margin:0;font-size:.875rem;line-height:1.5}
+ .today-heading>.btn{grid-column:2;grid-row:1;padding:10px 12px;font-size:.9rem}
+ .today-heading h1{grid-column:1/-1;grid-row:2;margin-top:5px}
+ .today-heading .quiet-progress{grid-column:1/-1;grid-row:3;margin:0}
+ .today-main .requests-strip{margin-bottom:14px;padding-top:3px;padding-bottom:3px}
+ .today-main .requests-strip p{-webkit-line-clamp:1}
+ .today-main .requests-strip .text-btn{max-width:none}
+ .attention-line{margin-bottom:14px}
+ .today-main .section-head{margin-bottom:10px}
+}
