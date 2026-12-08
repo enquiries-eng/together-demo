@@ -4,7 +4,7 @@ The published GitHub Pages app remains in demo mode while `config.js` has empty 
 
 ## Connection required
 
-Connect the Supabase plugin to an owner-controlled project. Apply `migrations/202612070001_together.sql` once to a dedicated project; this creates new Together tables and RPC functions. Do not apply it to an unrelated existing schema or disable email confirmation to bypass delivery setup.
+Connect the Supabase plugin to an owner-controlled project. Apply `migrations/202612070001_together.sql`, then `migrations/202612080001_coordination.sql`, in that order once each to a dedicated project; this creates new Together tables and RPC functions. Do not apply it to an unrelated existing schema or disable email confirmation to bypass delivery setup.
 
 Configure Supabase Auth with the published app URL as Site URL and allowed redirect URL (`https://enquiries-eng.github.io/together-demo/`). Enable email/password sign-in and email confirmation. Configure a supported email sender/SMTP service before inviting external testers: the built-in development mail service has recipient and delivery limits. Password recovery uses the same allowed return URL.
 
@@ -21,11 +21,13 @@ Set only the project URL and public publishable key (or legacy anon key) in `con
 - Reads refresh every 15 seconds while the app is visible and no dialog is being edited. Refresh is paused during editing so an old form cannot silently overwrite newer data.
 - The organiser can remove access and revoke unused codes. Past records and assigned tasks are retained for continuity.
 - Shared care records are held in memory, not copied into the demo's local storage. The official Auth client retains the sign-in session on that device.
-- Reminders are calendar-file alarms. There is no background push/email reminder service. Imported calendar entries do not stay in sync.
+- Confirmation, start, cover, completion and note authors are bound to the signed-in member on the server. Another member cannot confirm or release someone else’s plan. Changing a schedule or assignee clears confirmation; a note-only edit preserves it.
+- Coordination changes add a plan-linked update to the private circle feed. Shared updates refresh while the app is open; no external message is sent.
+- Assignee-first and later circle reminders are in-app hints only. Calendar-file alarms can be imported separately. There is no background push/email reminder service, and imported calendar entries do not stay in sync.
 - Plan dates and times use the device's local time. Families using different time zones should confirm times explicitly; common circle time-zone handling is still needed before international use.
 
 ## Verification before enabling live use
 
-`npm test` includes model and DOM workflows plus real PostgreSQL (PGlite) tests of anonymous access denial, circle isolation, invite expiry/replacement/reuse, revocation, server-bound identity, recurrence and stale-write rejection.
+`npm test` includes model and DOM workflows plus real PostgreSQL (PGlite) tests of anonymous access denial, circle isolation, invite expiry/replacement/reuse, revocation, server-bound identity, recurrence, confirmation/cover transitions, actor-bound plan notes, requests and stale-write rejection.
 
 A real Supabase project must also pass a two-account, two-browser sign-up, confirmation, sign-in, recovery, invite/join, concurrent-edit, refresh and revocation check. These hosted Auth/email and cross-device checks cannot be completed before the project is connected. Enable only after those checks pass.

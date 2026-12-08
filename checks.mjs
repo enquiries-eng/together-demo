@@ -33,3 +33,38 @@ test('calendar export contains alarms and stable IDs but no care notes, with val
  assert.match(ics,/SUMMARY:A visit\\, with family\\;/);for(const line of ics.split('\r\n'))assert.ok(new TextEncoder().encode(line).length<=75);
  assert.ok(!calendarFile(state.tasks,0).includes('VALARM'));assert.throws(()=>calendarFile(state.tasks,7));
 });
+
+import {confirmTask,startTask,requestCover,taskStage,unassignedHours,reminderAudience,inAppReminders,dayCoverage,routineInput,setRequests,removeRoutine} from './model.js';
+test('ownership is explicit: claim confirms, only the owner starts or releases, and a helper takes cover',()=>{
+ const s=seed(day);claimTask(s,'task-3');let t=s.tasks.find(t=>t.id==='task-3');assert.equal(taskStage(t),'Confirmed');assert.equal(t.confirmedBy,'sarah');assert.equal(s.updates[0].planId,t.id);
+ s.activeMember='tom';const before=JSON.stringify(s);for(const op of [confirmTask,startTask,requestCover])assert.throws(()=>op(s,t.id),/person assigned/);assert.equal(JSON.stringify(s),before);
+ s.activeMember='sarah';startTask(s,t.id);assert.equal(taskStage(t),'In progress');requestCover(s,t.id);assert.equal(taskStage(t),'Cover requested');assert.equal(t.assignee,'');assert.equal(t.confirmedAt,undefined);assert.equal(t.startedAt,undefined);assert.equal(t.coverRequestedBy,'sarah');
+ s.activeMember='tom';claimTask(s,t.id);assert.equal(t.assignee,'tom');assert.equal(t.confirmedBy,'tom');assert.equal(t.coverRequestedAt,undefined);assert.equal(t.updatedBy,'tom');assert.equal(taskStage(t),'Confirmed');completeTask(s,t.id);assert.equal(taskStage(t),'Done');assert.equal(s.updates[0].author,'tom');
+});
+test('meaningful changes ask for confirmation again, while notes preserve it and completed history is untouched',()=>{
+ const s=seed(day),t=s.tasks[1];s.activeMember='tom';confirmTask(s,t.id);const at=t.confirmedAt;
+ editTask(s,t.id,{...t,notes:'Bring bananas.'});assert.equal(t.confirmedAt,at);
+ editTask(s,t.id,{...t,time:'13:30'});assert.equal(taskStage(t),'Assigned · to confirm');assert.equal(t.confirmedAt,undefined);confirmTask(s,t.id);
+ editTask(s,t.id,{...t,assignee:''});assert.ok(t.unassignedSince);assert.equal(t.confirmedAt,undefined);assert.equal(dayCoverage(s,day).open,2);
+});
+test('soft hints go to the assignee first, escalate only after the grace period, and respect flexible days',()=>{
+ const t={id:'x',status:'open',assignee:'tom',date:day,time:'12:00',kind:'visit'};
+ assert.equal(reminderAudience(t,new Date(day+'T11:29:00')),null);
+ assert.equal(reminderAudience(t,new Date(day+'T11:30:00')),'assignee');
+ assert.equal(reminderAudience(t,new Date(day+'T13:59:59')),'assignee');
+ assert.equal(reminderAudience(t,new Date(day+'T14:00:00')),'circle');
+ const s={tasks:[t],activeMember:'sarah'};assert.equal(inAppReminders(s,new Date(day+'T12:00:00')).length,0);s.activeMember='tom';assert.equal(inAppReminders(s,new Date(day+'T12:00:00')).length,1);
+ const flexible={...t,timing:'flexible'};assert.equal(isOverdue(flexible,new Date(day+'T21:00:00')),false);assert.equal(reminderAudience(flexible,new Date(day+'T21:00:00')),'assignee');assert.equal(reminderAudience({...t,status:'done'},new Date(day+'T18:00:00')),null);
+ const waiting={...t,assignee:'',unassignedSince:'2026-12-06T12:00:00'};assert.equal(unassignedHours(waiting,new Date(day+'T12:00:00')),24);assert.equal(reminderAudience(waiting,new Date(day+'T11:59:59')),null);assert.equal(reminderAudience(waiting,new Date(day+'T12:00:00')),'circle');assert.equal(unassignedHours({...waiting,unassignedSince:undefined},new Date(day+'T18:00:00')),0);
+});
+test('plan notes retain their context after removal and requests survive the existing storage format',()=>{
+ const s=seed(day),t=s.tasks[1];const u=addUpdate(s,{kind:'wellbeing',body:'Enjoyed a chat about the garden.',planId:t.id});assert.equal(u.planTitle,t.title);assert.equal(t.updatedBy,'sarah');
+ const before=JSON.stringify(s);assert.throws(()=>addUpdate(s,{kind:'practical',body:'Bring fruit',planId:'missing'}));assert.equal(JSON.stringify(s),before);
+ setRequests(s,'Please call first.');removeTask(s,t.id);const loaded=restore(JSON.stringify(s));assert.equal(loaded.updates[0].planTitle,t.title);assert.equal(loaded.person.requests,'Please call first.');
+});
+test('usual plans are gentle defaults, create no extra schedule and never pre-confirm the suggested person',()=>{
+ const s=seed(day),before=s.tasks.length;const t=addTask(s,{title:'Lunch on Thursday',date:'2026-12-10',time:'12:30',kind:'meal',assignee:'tom',timing:'flexible',saveRoutine:'yes'});
+ assert.equal(s.tasks.length,before+1);assert.equal(s.routines.length,1);assert.equal(taskStage(t),'Assigned · to confirm');
+ const input=routineInput(s.routines[0],'2026-12-11');assert.equal(input.date,'2026-12-17');assert.equal(input.assignee,'tom');assert.equal(input.repeat,'none');assert.equal(input.confirmedAt,undefined);
+ removeRoutine(s,s.routines[0].id);assert.equal(s.routines.length,0);assert.ok(s.tasks.some(x=>x.id===t.id));
+});

@@ -20,7 +20,7 @@ async function app(saved){
 }
 test('dashboard, recurring-plan form, completion, undo and reload preserve user records',async()=>{
  const a=await app();try{
-  assert.match(a.q('h1').textContent,/Today with Margaret/);assert.match(a.q('.progress-summary').textContent,/Assigned today/);assert.match(a.q('#mode-message').textContent,/Nothing is sent/);
+  assert.match(a.q('h1').textContent,/Today with Margaret/);assert.match(a.q('.quiet-progress').textContent,/assigned/);assert.match(a.q('#mode-message').textContent,/Nothing is sent/);
   await a.click('[data-action="add-plan"]');a.set('title','Test daily visit');a.set('time','23:55');a.set('repeat','daily');assert.equal(a.q('#repeat-fields').hidden,false);
   const start=a.q('[name="date"]').value;const d=new Date(start+'T12:00:00');d.setDate(d.getDate()+2);a.set('until',`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);a.set('assignee','tom');await a.submit();
   assert.equal(a.q('dialog').open,false);let data=JSON.parse(a.saved());let occurrences=data.tasks.filter(t=>t.title==='Test daily visit');assert.equal(occurrences.length,3);
@@ -35,5 +35,34 @@ test('pending sharing is honest and unavailable rather than collecting credentia
  const a=await app();try{
   await a.click('[data-action="sharing"]');assert.match(a.q('dialog').textContent,/not live yet/);assert.equal(a.q('input[type="password"]'),null);
   await a.click('[data-action="close"]');await a.click('[data-page="plan"]');await a.click('[data-action="calendar"]');assert.match(a.q('dialog').textContent,/do not update or cancel/);assert.equal(a.q('[name="reminder"]').value,'30');assert.equal(a.q('form').id,'calendar-form');assert.deepEqual(a.errors,[]);
+ }finally{a.dom.window.close();}
+});
+
+import {seed,dayKey} from './model.js';
+test('a one-tap handoff, optional completion note and requests work across demo people and reload',async()=>{
+ const a=await app();try{
+  assert.equal(a.q('.daily-snapshot'),null);assert.equal(a.q('.progress-summary'),null);assert.ok(a.q('[aria-label="Today\'s plans"]'));
+  await a.click('[data-action="claim"][data-id="task-3"]');let s=JSON.parse(a.saved());assert.equal(s.tasks.find(t=>t.id==='task-3').confirmedBy,'sarah');assert.match(a.q('[data-plan-row="task-3"]').textContent,/Confirmed/);
+  await a.click('[data-action="cover"][data-id="task-3"]');s=JSON.parse(a.saved());assert.equal(s.tasks.find(t=>t.id==='task-3').assignee,'');assert.match(a.q('#toast').textContent,/nothing sent/);
+  await a.click('[data-action="switch-person"]');await a.click('[data-switch-person="tom"]');await a.click('[data-action="claim"][data-id="task-3"]');await a.click('[data-action="start"][data-id="task-3"]');assert.match(a.q('[data-plan-row="task-3"]').textContent,/In progress/);
+  await a.click('[data-action="complete"][data-id="task-3"]');assert.equal(a.q('dialog').open,false);await a.click('[data-action="completion-note"]');assert.equal(a.q('[name="kind"]').value,'wellbeing');assert.equal(a.q('[name="planId"]').value,'task-3');a.set('body','She enjoyed the visit.');await a.submit();
+  s=JSON.parse(a.saved());assert.equal(s.updates[0].author,'tom');assert.equal(s.updates[0].planId,'task-3');assert.equal(s.updates[0].kind,'wellbeing');
+  await a.click('[data-action="requests-note"]');a.set('requests','Bananas next time, please.');await a.submit();assert.match(a.q('.requests-strip').textContent,/Bananas/);
+  await a.click('[data-page="updates"]');await a.click('[data-update-filter="wellbeing"]');assert.match(a.q('.feed').textContent,/She enjoyed the visit/);assert.doesNotMatch(a.q('.feed').textContent,/Needs cover/);
+  const b=await app(a.saved());try{assert.match(b.q('.requests-strip').textContent,/Bananas/);assert.equal(JSON.parse(b.saved()).tasks.find(t=>t.id==='task-3').doneBy,'tom');}finally{b.dom.window.close();}
+  assert.deepEqual(a.errors,[]);
+ }finally{a.dom.window.close();}
+});
+test('saved usual plans fill a fresh plan without creating repeats or silently confirming it',async()=>{
+ const a=await app();try{
+  await a.click('[data-action="add-plan"]');a.set('title','Usual Thursday lunch');a.set('date','2026-12-10');a.set('time','12:30');a.set('assignee','tom');a.set('timing','flexible');a.q('[name="saveRoutine"]').checked=true;await a.submit();
+  let s=JSON.parse(a.saved());const routine=s.routines[0];assert.ok(routine);const count=s.tasks.length;
+  await a.click('[data-page="circle"]');assert.equal(a.q('.workload'),null);await a.click(`[data-use-routine="${routine.id}"]`);assert.equal(a.q('[name="title"]').value,'Usual Thursday lunch');assert.equal(a.q('[name="assignee"]').value,'tom');assert.equal(a.q('[name="timing"]').value,'flexible');assert.equal(a.q('[name="repeat"]').value,'none');await a.submit();
+  s=JSON.parse(a.saved());assert.equal(s.tasks.length,count+1);assert.equal(s.tasks.at(-1).confirmedAt,undefined);assert.deepEqual(a.errors,[]);
+ }finally{a.dom.window.close();}
+});
+test('an empty Today has no zero-count warning cards and legacy care notes remain intact',async()=>{
+ const s=seed(dayKey());s.tasks=[];delete s.routines;delete s.person.requests;const a=await app(JSON.stringify(s));try{
+  assert.equal(a.q('.attention-line'),null);assert.equal(a.q('.daily-snapshot'),null);assert.match(a.q('.requests-strip').textContent,/popping round/);assert.match(a.q('.quiet-progress').textContent,/0\/0 assigned/);assert.deepEqual(a.errors,[]);
  }finally{a.dom.window.close();}
 });

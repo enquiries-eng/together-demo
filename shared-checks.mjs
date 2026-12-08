@@ -6,7 +6,7 @@ const db=new PGlite();
 const users=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','33333333-3333-4333-8333-333333333333'];
 await db.exec(`create role anon;create role authenticated;create schema auth;grant usage on schema auth to authenticated,anon;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;`);
 for(const id of users)await db.query('insert into auth.users values($1)',[id]);
-await db.exec(await readFile(new URL('./supabase/migrations/202612070001_together.sql',import.meta.url),'utf8'));
+for(const file of ['202612070001_together.sql','202612080001_coordination.sql'])await db.exec(await readFile(new URL('./supabase/migrations/'+file,import.meta.url),'utf8'));
 async function asUser(i){await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[users[i]||'']);await db.exec('set role authenticated');}
 async function rpc(name,params=[]){const placeholders=params.map((_,i)=>`$${i+1}`).join(',');return (await db.query(`select public.${name}(${placeholders}) as result`,params)).rows[0].result;}
 const input={title:'Weekly visit',date:'2026-12-07',time:'12:30',assignee:'',kind:'visit',notes:'Fictional test',repeat:'weekly',until:'2026-12-21'};
@@ -43,6 +43,22 @@ test('private-circle authorisation, atomic updates, invitations and revocation',
   circle=await rpc('together_mutate',[circle.id,circle.revision,'add_update',{body:'Fictional visit note',kind:'visit',author:'spoofed'}]);assert.equal(circle.data.updates[0].author,guestMember);
   circle=await rpc('together_mutate',[circle.id,circle.revision,'seen',{id:circle.data.updates[0].id,member:'spoofed'}]);assert.deepEqual(circle.data.updates[0].seen,[guestMember]);
   await assert.rejects(rpc('together_mutate',[circle.id,circle.revision,'add_member',{name:'Uninvited'}]),/organiser/);
+ });
+ await t.test('confirmations, cover and plan-linked notes are authorised and survive sharing',async()=>{
+  await asUser(0);circle=await rpc('together_get',[circle.id]);const owner=circle.data.activeMember;
+  circle=await rpc('together_mutate',[circle.id,circle.revision,'add_task',{...input,repeat:'none',assignee:owner,timing:'flexible',saveRoutine:'yes'}]);let plan=circle.data.tasks.at(-1),id=plan.id;assert.equal(plan.confirmedAt,undefined);assert.equal(circle.data.routines.length,1);assert.equal(plan.updatedBy,owner);
+  await asUser(1);await assert.rejects(rpc('together_mutate',[circle.id,circle.revision,'confirm',{id,confirmedBy:owner}]),/person assigned/);
+  await asUser(0);circle=await rpc('together_mutate',[circle.id,circle.revision,'confirm',{id,confirmedBy:'spoofed',confirmedAt:'1999-01-01'}]);plan=circle.data.tasks.at(-1);assert.equal(plan.confirmedBy,owner);assert.notEqual(plan.confirmedAt,'1999-01-01');const confirmed=plan.confirmedAt;
+  circle=await rpc('together_mutate',[circle.id,circle.revision,'edit_task',{...plan,id,notes:'Bring bananas'}]);assert.equal(circle.data.tasks.at(-1).confirmedAt,confirmed);
+  circle=await rpc('together_mutate',[circle.id,circle.revision,'edit_task',{...plan,id,time:'13:00'}]);assert.equal(circle.data.tasks.at(-1).confirmedAt,undefined);
+  circle=await rpc('together_mutate',[circle.id,circle.revision,'cover',{id,coverRequestedBy:'spoofed'}]);plan=circle.data.tasks.at(-1);assert.equal(plan.assignee,'');assert.equal(plan.coverRequestedBy,owner);assert.equal(plan.confirmedAt,undefined);assert.equal(circle.data.updates[0].kind,'coordination');assert.equal(circle.data.updates[0].planId,id);
+  const stale=circle.revision;await asUser(1);circle=await rpc('together_mutate',[circle.id,circle.revision,'claim',{id}]);plan=circle.data.tasks.at(-1);assert.equal(plan.confirmedBy,guestMember);assert.equal(plan.coverRequestedAt,undefined);assert.equal(plan.updatedBy,guestMember);
+  await asUser(0);await assert.rejects(rpc('together_mutate',[circle.id,stale,'claim',{id}]),/changed/);await assert.rejects(rpc('together_mutate',[circle.id,circle.revision,'start',{id}]),/person assigned/);
+  await asUser(1);circle=await rpc('together_mutate',[circle.id,circle.revision,'start',{id,startedBy:'spoofed'}]);assert.equal(circle.data.tasks.at(-1).startedBy,guestMember);
+  circle=await rpc('together_mutate',[circle.id,circle.revision,'add_update',{kind:'wellbeing',body:'Enjoyed the chat.',planId:id,author:'spoofed'}]);assert.equal(circle.data.updates[0].author,guestMember);assert.equal(circle.data.updates[0].planTitle,plan.title);assert.equal(circle.data.tasks.at(-1).updatedBy,guestMember);
+  await assert.rejects(rpc('together_mutate',[circle.id,circle.revision,'add_update',{kind:'practical',body:'Note',planId:'outside-this-circle'}]),/no longer available/);
+  circle=await rpc('together_mutate',[circle.id,circle.revision,'requests',{requests:'Please call first.'}]);assert.equal(circle.data.person.requestsUpdatedBy,guestMember);
+  circle=await rpc('together_mutate',[circle.id,circle.revision,'profile',{...circle.data.person,name:'Relative'}]);assert.equal(circle.data.person.requests,'Please call first.');
  });
  await t.test('revoked members lose read and write access immediately; other circles stay separate',async()=>{
   await asUser(0);circle=await rpc('together_revoke',[circle.id,guestMember]);await asUser(1);await assert.rejects(rpc('together_get',[circle.id]),/access/);await assert.rejects(rpc('together_mutate',[circle.id,circle.revision,'add_update',{body:'x',kind:'note'}]),/access/);
