@@ -1,5 +1,5 @@
 import {sharingConfig} from './config.js';
-import {restore} from './model.js';
+import {restore} from './model.js?v=20261208-coordination';
 export const sharingConfigured=Boolean(sharingConfig.supabaseUrl&&sharingConfig.publishableKey);
 
 /** Server-authorised shared circles; sample data is never uploaded automatically. */

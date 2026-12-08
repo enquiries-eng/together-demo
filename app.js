@@ -1,5 +1,5 @@
-import {SharedCircle, sharingConfigured} from './sharing.js';
-import {KINDS,UPDATE_KINDS,dayKey,asDate,shiftDay,monday,uid,seed,restore,addTask,editTask,claimTask,completeTask,tasksOn,needsHelp,addUpdate,toggleSeen,removeTask,isOverdue,daySummary,calendarFile,taskDateTime,confirmTask,startTask,requestCover,taskStage,unassignedHours,inAppReminders,reminderAudience,dayCoverage,routineInput,removeRoutine,setRequests} from './model.js';
+import {SharedCircle, sharingConfigured} from './sharing.js?v=20261208-coordination';
+import {KINDS,UPDATE_KINDS,dayKey,asDate,shiftDay,monday,uid,seed,restore,addTask,editTask,claimTask,completeTask,tasksOn,needsHelp,addUpdate,toggleSeen,removeTask,isOverdue,daySummary,calendarFile,taskDateTime,confirmTask,startTask,requestCover,taskStage,unassignedHours,inAppReminders,reminderAudience,dayCoverage,routineInput,removeRoutine,setRequests} from './model.js?v=20261208-coordination';
 
 const icons={
  today:'<path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/>',
